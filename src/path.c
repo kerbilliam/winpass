@@ -7,20 +7,20 @@
 
 void pass_path_normalize(char *path)
 {
-    size_t i;
+    size_t i = 0;
 
     if (path == NULL) {
         return;
     }
-
-    for (i = 0; path[i] != '\0'; i++) {
+    
+    while (path[i] != '\0') {
         if (path[i] == '/') {
             path[i] = '\\';
         }
+        i++;
     }
 
     /* Drop a trailing slash, except for a drive root such as C:\ */
-    i = strlen(path);
     while (i > 3 && (path[i - 1] == '\\' || path[i - 1] == '/')) {
         path[i - 1] = '\0';
         i--;
