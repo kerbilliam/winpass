@@ -120,3 +120,26 @@ int pass_starts_with(const char *s, const char *prefix)
     n = strlen(prefix);
     return strncmp(s, prefix, n) == 0;
 }
+
+/* UTF-8 -> UTF-16. Caller frees the returned buffer. */
+wchar_t *utf8_to_wide(const char *utf8)
+{
+    int n;
+    wchar_t *wide;
+
+    n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8, -1, NULL, 0);
+    if (n <= 0) {
+        return NULL;
+    }
+
+    wide = malloc((size_t)n * sizeof(wchar_t));
+    if (wide == NULL) {
+        return NULL;
+    }
+
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8, -1, wide, n) <= 0) {
+        free(wide);
+        return NULL;
+    }
+    return wide;
+}

@@ -18,4 +18,7 @@ int pass_yesno(const char *prompt);
 int pass_streq(const char *a, const char *b);
 int pass_starts_with(const char *s, const char *prefix);
 
+/* Return caller freed utf16 string for win32 api use. */
+wchar_t *utf8_to_wide(const char *utf8);
+
 #endif

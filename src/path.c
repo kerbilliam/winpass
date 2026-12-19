@@ -151,7 +151,12 @@ int pass_file_exists(const char *path)
     if (path == NULL) {
         return 0;
     }
-    attr = GetFileAttributesA(path);
+    
+    wchar_t *pathw = utf8_to_wide(path);
+    attr = GetFileAttributesW(pathw);
+
+    free(pathw);
+
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
@@ -162,6 +167,11 @@ int pass_dir_exists(const char *path)
     if (path == NULL) {
         return 0;
     }
-    attr = GetFileAttributesA(path);
+    
+    wchar_t *pathw = utf8_to_wide(path);
+    attr = GetFileAttributesW(pathw);
+    
+    free(pathw);
+
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
