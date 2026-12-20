@@ -6,16 +6,24 @@
 #include <stdio.h>
 #include <string.h>
 
-static void copy_trunc(char *dst, size_t dst_len, const char *src)
+static int copy_checked(char *dst, size_t dst_len, const char *src)
 {
-    if (dst_len == 0) {
-        return;
+    int written;
+
+    if (dst == NULL || dst_len == 0) {
+        return -1;
     }
     if (src == NULL) {
         dst[0] = '\0';
-        return;
+        return 0;
     }
-    snprintf(dst, dst_len, "%s", src);
+
+    written = snprintf(dst, dst_len, "%s", src);
+    if (written < 0 || (size_t)written >= dst_len) {
+        dst[0] = '\0';
+        return -1;
+    }
+    return 0;
 }
 
 static void program_name_from_argv0(char *dst, size_t dst_len, const char *argv0)
@@ -25,7 +33,7 @@ static void program_name_from_argv0(char *dst, size_t dst_len, const char *argv0
     const char *bslash;
 
     if (argv0 == NULL || argv0[0] == '\0') {
-        copy_trunc(dst, dst_len, "pass");
+        copy_checked(dst, dst_len, "pass");
         return;
     }
 
@@ -37,7 +45,9 @@ static void program_name_from_argv0(char *dst, size_t dst_len, const char *argv0
         base = bslash + 1;
     }
 
-    copy_trunc(dst, dst_len, base);
+    if (copy_checked(dst, dst_len, base) != 0) {
+        copy_checked(dst, dst_len, "pass");
+    }
     if (dst_len > 4) {
         size_t n = strlen(dst);
         if (n > 4 && _strnicmp(dst + n - 4, ".exe", 4) == 0) {
@@ -52,7 +62,9 @@ static void default_store_dir(char *out, size_t out_len)
     const char *home;
 
     if (override != NULL && override[0] != '\0') {
-        copy_trunc(out, out_len, override);
+        if (copy_checked(out, out_len, override) != 0) {
+            pass_die("Error: PASSWORD_STORE_DIR is too long.");
+        }
         pass_path_normalize(out);
         return;
     }
@@ -86,26 +98,30 @@ int pass_config_load(PassConfig *cfg, const char *argv0)
 
     extensions_override = getenv("PASSWORD_STORE_EXTENSIONS_DIR");
     if (extensions_override != NULL && extensions_override[0] != '\0') {
-        copy_trunc(cfg->extensions_dir, sizeof(cfg->extensions_dir), extensions_override);
+        if (copy_checked(cfg->extensions_dir, sizeof(cfg->extensions_dir), extensions_override) != 0) {
+            pass_die("Error: PASSWORD_STORE_EXTENSIONS_DIR is too long.");
+        }
         pass_path_normalize(cfg->extensions_dir);
     } else if (pass_path_join(cfg->extensions_dir, sizeof(cfg->extensions_dir),
                               cfg->store_dir, ".extensions") != 0) {
         pass_die("Error: extensions path is too long.");
     }
 
-    copy_trunc(cfg->gpg_bin, sizeof(cfg->gpg_bin), pass_getenv_or("PASSWORD_STORE_GPG", "gpg"));
-    copy_trunc(cfg->git_bin, sizeof(cfg->git_bin), pass_getenv_or("PASSWORD_STORE_GIT_BIN", "git"));
-    copy_trunc(cfg->gpg_opts, sizeof(cfg->gpg_opts), pass_getenv_or("PASSWORD_STORE_GPG_OPTS", ""));
-    copy_trunc(cfg->password_store_key, sizeof(cfg->password_store_key),
-               pass_getenv_or("PASSWORD_STORE_KEY", ""));
-    copy_trunc(cfg->signing_key, sizeof(cfg->signing_key),
-               pass_getenv_or("PASSWORD_STORE_SIGNING_KEY", ""));
-    copy_trunc(cfg->character_set, sizeof(cfg->character_set),
-               pass_getenv_or("PASSWORD_STORE_CHARACTER_SET", PASS_DEFAULT_CHARACTER_SET));
-    copy_trunc(cfg->character_set_no_symbols, sizeof(cfg->character_set_no_symbols),
-               pass_getenv_or("PASSWORD_STORE_CHARACTER_SET_NO_SYMBOLS",
-                              PASS_DEFAULT_CHARACTER_SET_NO_SYMBOLS));
-    copy_trunc(cfg->editor, sizeof(cfg->editor), pass_getenv_or("EDITOR", "notepad"));
+    if (copy_checked(cfg->gpg_bin, sizeof(cfg->gpg_bin), pass_getenv_or("PASSWORD_STORE_GPG", "gpg")) != 0 ||
+        copy_checked(cfg->git_bin, sizeof(cfg->git_bin), pass_getenv_or("PASSWORD_STORE_GIT_BIN", "git")) != 0 ||
+        copy_checked(cfg->gpg_opts, sizeof(cfg->gpg_opts), pass_getenv_or("PASSWORD_STORE_GPG_OPTS", "")) != 0 ||
+        copy_checked(cfg->password_store_key, sizeof(cfg->password_store_key),
+                     pass_getenv_or("PASSWORD_STORE_KEY", "")) != 0 ||
+        copy_checked(cfg->signing_key, sizeof(cfg->signing_key),
+                     pass_getenv_or("PASSWORD_STORE_SIGNING_KEY", "")) != 0 ||
+        copy_checked(cfg->character_set, sizeof(cfg->character_set),
+                     pass_getenv_or("PASSWORD_STORE_CHARACTER_SET", PASS_DEFAULT_CHARACTER_SET)) != 0 ||
+        copy_checked(cfg->character_set_no_symbols, sizeof(cfg->character_set_no_symbols),
+                     pass_getenv_or("PASSWORD_STORE_CHARACTER_SET_NO_SYMBOLS",
+                                    PASS_DEFAULT_CHARACTER_SET_NO_SYMBOLS)) != 0 ||
+        copy_checked(cfg->editor, sizeof(cfg->editor), pass_getenv_or("EDITOR", "notepad")) != 0) {
+        pass_die("Error: a password store environment variable is too long.");
+    }
 
     cfg->clip_time = PASS_DEFAULT_CLIP_TIME;
     clip_time = getenv("PASSWORD_STORE_CLIP_TIME");

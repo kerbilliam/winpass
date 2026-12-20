@@ -18,7 +18,10 @@ int pass_yesno(const char *prompt);
 int pass_streq(const char *a, const char *b);
 int pass_starts_with(const char *s, const char *prefix);
 
-/* Return caller freed utf16 string for win32 api use. */
+/* Heap UTF-16 copy of a UTF-8 string. Caller frees the result. */
 wchar_t *utf8_to_wide(const char *utf8);
+
+/* Convert a UTF-16 string into a caller-owned UTF-8 buffer. */
+int wide_to_utf8(const wchar_t *wide, char *out, size_t out_len);
 
 #endif

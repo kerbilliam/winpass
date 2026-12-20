@@ -7,11 +7,15 @@
 int main(int argc, char **argv)
 {
     SetConsoleOutputCP(CP_UTF8);
-    
+    SetConsoleCP(CP_UTF8);
+
     PassConfig cfg;
     int rc;
 
-    if (pass_config_load(&cfg, argc > 0 ? argv[0] : "pass") != 0) {
+    if (argv == NULL || argc < 1) {
+        pass_die("Error: missing program arguments.");
+    }
+    if (pass_config_load(&cfg, argv[0]) != 0) {
         pass_die("Error: failed to load configuration.");
     }
 

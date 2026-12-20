@@ -1,5 +1,6 @@
 #include "util.h"
 
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,6 +94,10 @@ int pass_yesno(const char *prompt)
         return 1;
     }
 
+    if (prompt == NULL) {
+        prompt = "Continue?";
+    }
+
     fprintf(stderr, "%s [y/N] ", prompt);
     if (fgets(response, sizeof(response), stdin) == NULL) {
         return 0;
@@ -127,6 +132,10 @@ wchar_t *utf8_to_wide(const char *utf8)
     int n;
     wchar_t *wide;
 
+    if (utf8 == NULL) {
+        return NULL;
+    }
+
     n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8, -1, NULL, 0);
     if (n <= 0) {
         return NULL;
@@ -142,4 +151,22 @@ wchar_t *utf8_to_wide(const char *utf8)
         return NULL;
     }
     return wide;
+}
+
+int wide_to_utf8(const wchar_t *wide, char *out, size_t out_len)
+{
+    int n;
+
+    if (wide == NULL || out == NULL || out_len == 0 || out_len > (size_t)INT_MAX) {
+        return -1;
+    }
+
+    n = WideCharToMultiByte(CP_UTF8, 0, wide, -1, out, (int)out_len, NULL, NULL);
+    if (n <= 0) {
+        out[0] = '\0';
+        return -1;
+    }
+
+    out[out_len - 1] = '\0';
+    return 0;
 }

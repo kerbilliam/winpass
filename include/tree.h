@@ -2,6 +2,6 @@
 #define WINPASS_TREE_H
 
 // works like tree unix program
-int tree(const char *tree_root);
+int tree(const char *path);
 
 #endif

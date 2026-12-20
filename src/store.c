@@ -1,13 +1,19 @@
 #include "store.h"
 
 #include "path.h"
-#include "util.h"
 #include "tree.h"
+#include "util.h"
+
+#include <stdio.h>
+#include <string.h>
 
 int store_require_initialized(const PassConfig *cfg)
 {
     char gpg_id[PATH_MAX_WINPASS];
 
+    if (cfg == NULL) {
+        pass_die("Error: missing password store configuration.");
+    }
     if (pass_path_join(gpg_id, sizeof(gpg_id), cfg->store_dir, ".gpg-id") != 0) {
         pass_die("Error: password store path is too long.");
     }
@@ -18,13 +24,46 @@ int store_require_initialized(const PassConfig *cfg)
     return 0;
 }
 
+static void print_list_header(const char *subfolder)
+{
+    char header[PATH_MAX_WINPASS];
+    size_t n;
+
+    if (subfolder == NULL || subfolder[0] == '\0') {
+        puts("Password Store");
+        return;
+    }
+
+    snprintf(header, sizeof(header), "%s", subfolder);
+    n = strlen(header);
+    while (n > 0 && (header[n - 1] == '/' || header[n - 1] == '\\')) {
+        header[n - 1] = '\0';
+        n--;
+    }
+    puts(header[0] != '\0' ? header : "Password Store");
+}
+
 int store_list(const PassConfig *cfg, const char *subfolder)
 {
-    (void)subfolder;
-    // test tree output only
-    puts("Password Store");
-    
-    return tree(cfg->store_dir);
+    char tree_root[PATH_MAX_WINPASS];
+
+    if (cfg == NULL) {
+        pass_die("Error: missing password store configuration.");
+    }
+
+    if (pass_dir_path(cfg, subfolder, tree_root, sizeof(tree_root)) != 0) {
+        pass_die("Error: password store path is too long.");
+    }
+
+    if (!pass_dir_exists(tree_root)) {
+        if (subfolder == NULL || subfolder[0] == '\0') {
+            pass_die("Error: password store is empty. Try \"%s init\".", cfg->program);
+        }
+        pass_die("Error: %s is not in the password store.", subfolder);
+    }
+
+    print_list_header(subfolder);
+    return tree(tree_root);
 }
 
 int store_find(const PassConfig *cfg, int argc, char **argv)

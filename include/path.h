@@ -18,6 +18,7 @@ int pass_mkdir_p(const char *path);
 int pass_file_exists(const char *path);
 int pass_dir_exists(const char *path);
 
-void pass_trim_extension(char *path);
+/* Remove a trailing .gpg suffix, matching upstream pass listing. */
+void pass_trim_gpg_extension(char *path);
 
 #endif

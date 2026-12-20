@@ -82,10 +82,37 @@ int cmd_init(PassConfig *cfg, int argc, char **argv)
 
 int cmd_show(PassConfig *cfg, int argc, char **argv)
 {
+    const char *pass_name = NULL;
+    char entry_path[PATH_MAX_WINPASS];
+    char dir_path[PATH_MAX_WINPASS];
+
+    if (cfg == NULL) {
+        return 1;
+    }
+
     pass_check_sneaky_paths(argc, argv);
-    // only list store for now
-    return store_list(cfg, NULL);
-    // return cmd_not_implemented(cfg, "show");
+    if (argc > 0 && argv != NULL) {
+        pass_name = argv[0];
+    }
+
+    if (pass_name == NULL || pass_name[0] == '\0') {
+        return store_list(cfg, NULL);
+    }
+
+    if (pass_entry_path(cfg, pass_name, entry_path, sizeof(entry_path)) != 0 ||
+        pass_dir_path(cfg, pass_name, dir_path, sizeof(dir_path)) != 0) {
+        pass_die("Error: password store path is too long.");
+    }
+
+    if (pass_file_exists(entry_path)) {
+        return cmd_not_implemented(cfg, "show");
+    }
+    if (pass_dir_exists(dir_path)) {
+        return store_list(cfg, pass_name);
+    }
+
+    pass_die("Error: %s is not in the password store.", pass_name);
+    return 1;
 }
 
 int cmd_find(PassConfig *cfg, int argc, char **argv)
@@ -154,11 +181,17 @@ int cmd_dispatch(PassConfig *cfg, int argc, char **argv)
 {
     const char *command;
 
+    if (cfg == NULL || argv == NULL || argc < 1) {
+        return 1;
+    }
     if (argc < 2) {
         return cmd_show(cfg, 0, NULL);
     }
 
     command = argv[1];
+    if (command == NULL) {
+        return cmd_show(cfg, 0, NULL);
+    }
 
     if (pass_streq(command, "help") || pass_streq(command, "--help") ||
         pass_streq(command, "-h")) {
