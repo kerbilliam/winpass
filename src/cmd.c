@@ -3,6 +3,8 @@
 #include "path.h"
 #include "util.h"
 
+#include "store.h"
+
 #include <stdio.h>
 #include <string.h>
 
@@ -80,9 +82,10 @@ int cmd_init(PassConfig *cfg, int argc, char **argv)
 
 int cmd_show(PassConfig *cfg, int argc, char **argv)
 {
-    (void)argc;
     pass_check_sneaky_paths(argc, argv);
-    return cmd_not_implemented(cfg, "show");
+    // only list store for now
+    return store_list(cfg, NULL);
+    // return cmd_not_implemented(cfg, "show");
 }
 
 int cmd_find(PassConfig *cfg, int argc, char **argv)

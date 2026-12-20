@@ -6,6 +6,8 @@
 
 int main(int argc, char **argv)
 {
+    SetConsoleOutputCP(CP_UTF8);
+    
     PassConfig cfg;
     int rc;
 

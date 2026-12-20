@@ -175,3 +175,17 @@ int pass_dir_exists(const char *path)
 
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
+
+void pass_trim_extension(char *path)
+{
+    if (path == NULL || path[0] == '\0') {
+        return;
+    }
+
+    for (int i = strlen(path) - 1; i >= 0; i--) {
+        if (path[i] == '.') {
+            path[i] = '\0';
+            return;
+        }
+    }
+}

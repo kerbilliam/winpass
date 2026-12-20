@@ -9,7 +9,8 @@ if errorlevel 1 (
 
 gcc -std=c11 -Wall -Wextra -Wpedantic -Wshadow -g -Iinclude -o pass.exe ^
     src\main.c src\cmd.c src\config.c src\util.c src\path.c ^
-    src\proc.c src\store.c src\gpg.c src\gitops.c src\clip.c
+    src\proc.c src\store.c src\gpg.c src\gitops.c src\clip.c ^
+    src\tree.c
 if errorlevel 1 exit /b 1
 
 echo Built pass.exe with gcc

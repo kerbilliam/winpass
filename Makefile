@@ -9,7 +9,8 @@ LDFLAGS ?=
 LDLIBS  ?=
 
 SRCS := src/main.c src/cmd.c src/config.c src/util.c src/path.c \
-        src/proc.c src/store.c src/gpg.c src/gitops.c src/clip.c
+        src/proc.c src/store.c src/gpg.c src/gitops.c src/clip.c \
+		src/tree.c
 OBJS := $(SRCS:.c=.o)
 
 .PHONY: all clean

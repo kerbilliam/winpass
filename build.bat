@@ -14,7 +14,8 @@ if not exist build mkdir build
 
 cl /nologo /W4 /std:c11 /utf-8 /Zi /Od /Iinclude /Fe:pass.exe /Fo:build\ ^
     src\main.c src\cmd.c src\config.c src\util.c src\path.c ^
-    src\proc.c src\store.c src\gpg.c src\gitops.c src\clip.c
+    src\proc.c src\store.c src\gpg.c src\gitops.c src\clip.c ^
+    src\tree.c
 if errorlevel 1 exit /b 1
 
 echo Built pass.exe with MSVC

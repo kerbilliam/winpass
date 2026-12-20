@@ -2,6 +2,7 @@
 
 #include "path.h"
 #include "util.h"
+#include "tree.h"
 
 int store_require_initialized(const PassConfig *cfg)
 {
@@ -19,11 +20,11 @@ int store_require_initialized(const PassConfig *cfg)
 
 int store_list(const PassConfig *cfg, const char *subfolder)
 {
-    /* TODO(piece 2): walk the directory tree and print a tree-like listing. */
-    (void)cfg;
     (void)subfolder;
-    pass_warn("store_list is not implemented yet.");
-    return 1;
+    // test tree output only
+    puts("Password Store");
+    
+    return tree(cfg->store_dir);
 }
 
 int store_find(const PassConfig *cfg, int argc, char **argv)
