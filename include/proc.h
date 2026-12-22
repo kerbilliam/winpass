@@ -16,7 +16,7 @@ typedef struct ProcIo {
  * Spawn argv[0] with argv[], without going through cmd.exe.
  * This is the only approved way to invoke gpg and git.
  */
-int proc_run(char *const argv[], const ProcIo *io, int *exit_code);
+int proc_run(const size_t argc, const char *const argv[], const ProcIo *io, int *exit_code);
 
 /* Quote one argument using the Windows CreateProcess quoting rules. */
 int proc_quote_arg(const char *arg, char *out, size_t out_len);
