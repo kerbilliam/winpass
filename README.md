@@ -25,6 +25,16 @@ cargo build --release
 
 Put `pass.exe` on `PATH` if you want to type `pass` the way Unix does.
 
+## PowerShell tab completion
+
+Load the completer from your PowerShell profile:
+
+```powershell
+. C:\Users\WKnig\Projects\winpass\completion\pass.ps1
+```
+
+Then Tab completes commands, flags, GPG key IDs, and pass names. Completion lists store names only. It does not decrypt entries.
+
 ## First use
 
 ```powershell
@@ -165,6 +175,7 @@ src/clipboard.rs     Win32 clipboard and timed restore
 src/generate.rs      CSPRNG passwords and POSIX character classes
 src/paths.rs         pass names, sneaky-path checks
 src/process.rs       find and run gpg.exe / git.exe
+completion/pass.ps1  PowerShell tab completion
 ```
 
 ### Rust ideas used throughout
