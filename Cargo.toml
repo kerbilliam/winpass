@@ -20,6 +20,10 @@ encoding_rs = "0.8"
 regex = "1"
 # Terminal QR codes for `pass show --qrcode`.
 qrcode = { version = "0.14", default-features = false }
+# HMAC and SHA-1/256/512 for HOTP (RFC 4226) and TOTP (RFC 6238).
+hmac = "0.12"
+sha1 = "0.10"
+sha2 = "0.10"
 # Ctrl+C cleanup so decrypted temp files do not linger.
 ctrlc = "3.4"
 # Win32 APIs: console, clipboard, file ACLs, CSPRNG, process creation.

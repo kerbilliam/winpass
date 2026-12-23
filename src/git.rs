@@ -85,6 +85,18 @@ impl<'a> Git<'a> {
     }
 
     pub fn add_and_commit(&mut self, path: &Path, message: &str) -> Result<()> {
+        self.add_and_commit_with_output(path, message, true)
+    }
+
+    /// Same as [`add_and_commit`], but `print_output` controls whether Git's
+    /// commit summary is inherited by this process. `pass otp --quiet` uses
+    /// the silent form so a HOTP counter update does not clutter stdout.
+    pub fn add_and_commit_with_output(
+        &mut self,
+        path: &Path,
+        message: &str,
+        print_output: bool,
+    ) -> Result<()> {
         let Some(repo) = self.find_repo(path)? else {
             return Ok(());
         };
@@ -94,7 +106,11 @@ impl<'a> Git<'a> {
         if status.trim().is_empty() {
             return Ok(());
         }
-        self.commit(&repo.dir, message)
+        if print_output {
+            self.commit(&repo.dir, message)
+        } else {
+            self.commit_quiet(&repo.dir, message)
+        }
     }
 
     pub fn rm_and_commit(&mut self, path: &Path, message: &str) -> Result<()> {
@@ -121,6 +137,34 @@ impl<'a> Git<'a> {
         args.push("-m");
         args.push(message);
         self.run_git(repo, &args)
+    }
+
+    fn commit_quiet(&mut self, repo: &Path, message: &str) -> Result<()> {
+        let sign = self.capture_git(repo, &["config", "--bool", "--get", "pass.signcommits"])?;
+        let git = self.tools.git()?.to_path_buf();
+        let mut args = vec![
+            OsString::from("-C"),
+            repo.as_os_str().to_os_string(),
+            OsString::from("commit"),
+        ];
+        if sign.trim() == "true" {
+            args.push(OsString::from("-S"));
+        }
+        args.push(OsString::from("-m"));
+        args.push(OsString::from(message));
+        let output = process::run_with_env_remove(
+            &git,
+            &args,
+            None,
+            StdioMode::CaptureStdout,
+            &git_env(&self.cfg.store_dir),
+            GIT_UNSET,
+            None,
+        )?;
+        if output.status != 0 {
+            return Err(PassError::msg("Error: git commit failed."));
+        }
+        Ok(())
     }
 
     pub fn init_store(&mut self) -> Result<()> {

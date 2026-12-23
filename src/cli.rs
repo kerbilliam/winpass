@@ -6,7 +6,7 @@
 use crate::error::{PassError, Result};
 
 /// Expand combined short flags (`-fe` -> `-f`, `-e`) the way GNU getopt does.
-fn expand_args(args: &[String]) -> Vec<String> {
+pub fn expand_args(args: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for arg in args {
         if arg.starts_with('-')

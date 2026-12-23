@@ -33,6 +33,7 @@ mod fs;
 mod generate;
 mod git;
 mod gpg;
+mod otp;
 mod paths;
 mod process;
 mod qr;

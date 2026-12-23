@@ -55,11 +55,26 @@ All upstream verbs are implemented:
 | `mv` | `rename` | Move and re-encrypt if needed |
 | `cp` | `copy` | Copy and re-encrypt if needed |
 | `git` | | Run `git.exe` inside the store |
+| `otp` | | Generate, store, and validate TOTP/HOTP tokens |
 | `help` / `version` | | Usage and version |
 
 `show --clip` copies one line to the Windows clipboard and restores the previous contents after `PASSWORD_STORE_CLIP_TIME` seconds (default 45). Clipboard history and cloud clipboard are asked to ignore the secret.
 
 `show --qrcode` draws a QR code in the terminal.
+
+## OTP tokens
+
+`pass otp` is a first-party command, not a Bash extension. It stores tokens as `otpauth://` lines, the same public Key Uri Format used by authenticator apps. Codes are computed from RFC 4226 (HOTP) and RFC 6238 (TOTP).
+
+```powershell
+pass otp insert totp-secret
+pass otp append Email/example.com
+pass otp totp-secret
+pass otp uri -q totp-secret
+pass otp validate "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example"
+```
+
+A token can live in its own entry or next to a password. Lines may be prefixed with `otp:` or `otpauth:`. HOTP counters are incremented and committed when the store is a Git repository. Decrypted OTP files follow the same UTF-8 + LF rules as passwords.
 
 ## Encoding rules
 
@@ -137,7 +152,8 @@ Read `src/main.rs` first. It loads config, then dispatches.
 src/main.rs          startup, console UTF-8, Ctrl+C wipe
 src/config.rs        PASSWORD_STORE_* and defaults
 src/cli.rs           option parsing (`-c2`, `-fe`, ...)
-src/commands/        one module per verb
+src/otp.rs           HOTP/TOTP, Base32, and otpauth:// parsing
+src/commands/        one module per verb, including otp
 src/encoding.rs      UTF-8 / UTF-16 / CRLF normalization
 src/secret.rs        buffers that wipe themselves on drop
 src/gpg.rs           gpg.exe encrypt, decrypt, key listing

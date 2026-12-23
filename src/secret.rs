@@ -21,7 +21,6 @@ pub struct SecretBytes {
 }
 
 impl SecretBytes {
-    #[allow(dead_code)]
     pub fn new(bytes: Vec<u8>) -> Self {
         Self { bytes }
     }

@@ -197,6 +197,59 @@ fn mv_cp_rm() {
 }
 
 #[test]
+fn otp_hotp_roundtrip_and_validate() {
+    let fx = fixture();
+    let _ = pass(&["init", &fx.fingerprint]);
+
+    let uri = "otpauth://hotp/Example:alice?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Example&counter=0";
+    let insert = pass_stdin(&["otp", "insert", "-e", "hotp-secret"], &format!("{uri}\n"));
+    assert!(
+        insert.status.success(),
+        "{}",
+        String::from_utf8_lossy(&insert.stderr)
+    );
+
+    let stored = pass(&["otp", "uri", "hotp-secret"]);
+    assert!(stored.status.success());
+    assert_eq!(stdout_text(&stored).trim(), uri);
+    assert!(!stored.stdout.contains(&b'\r'));
+
+    // RFC 4226 Appendix D, first two HOTP values for this secret.
+    assert_eq!(stdout_text(&pass(&["otp", "hotp-secret"])).trim(), "755224");
+    assert_eq!(
+        stdout_text(&pass(&["otp", "code", "hotp-secret"])).trim(),
+        "287082"
+    );
+
+    let updated = pass(&["otp", "uri", "hotp-secret"]);
+    assert!(stdout_text(&updated).contains("counter=2"));
+
+    let ok = pass(&["otp", "validate", uri]);
+    assert!(ok.status.success());
+    let bad = pass(&["otp", "validate", "not-a-uri"]);
+    assert!(!bad.status.success());
+}
+
+#[test]
+fn otp_append_preserves_password_and_lf() {
+    let fx = fixture();
+    let _ = pass(&["init", &fx.fingerprint]);
+    let _ = pass_stdin(&["insert", "-fe", "mail"], "hunter2\n");
+
+    let uri = "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example";
+    let append = pass_stdin(&["otp", "append", "-e", "mail"], &format!("{uri}\r\n"));
+    assert!(
+        append.status.success(),
+        "{}",
+        String::from_utf8_lossy(&append.stderr)
+    );
+
+    let show = pass(&["show", "mail"]);
+    assert_eq!(stdout_text(&show), format!("hunter2\n{uri}\n"));
+    assert!(!show.stdout.contains(&b'\r'));
+}
+
+#[test]
 fn edit_normalizes_crlf_from_editor() {
     let fx = fixture();
     let _ = pass(&["init", &fx.fingerprint]);

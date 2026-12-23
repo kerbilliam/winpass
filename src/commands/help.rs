@@ -81,6 +81,10 @@ pub fn usage(cfg: &Config) -> Result<i32> {
     println!("    {} git git-command-args...", cfg.program);
     println!("        If the password store is a git repository, execute a git command");
     println!("        specified by git-command-args.");
+    println!("    {} otp [code] [--clip,-c] pass-name", cfg.program);
+    println!("        Generate a TOTP or HOTP code from an otpauth:// URI in the store.");
+    println!("    {} otp insert|append|uri|validate ...", cfg.program);
+    println!("        Add, append, display, or validate an OTP key URI.");
     println!("    {} help", cfg.program);
     println!("        Show this text.");
     println!("    {} version", cfg.program);

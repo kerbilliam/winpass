@@ -13,6 +13,7 @@ pub mod help;
 pub mod init;
 pub mod insert;
 pub mod mvcp;
+pub mod otp;
 pub mod rm;
 pub mod show;
 
@@ -45,6 +46,7 @@ pub fn dispatch(cfg: &Config, args: &[String]) -> Result<i32> {
         "rename" | "mv" => mvcp::run(cfg, &mut tools, rest, true),
         "copy" | "cp" => mvcp::run(cfg, &mut tools, rest, false),
         "git" => git::run(cfg, &mut tools, rest),
+        "otp" => otp::run(cfg, &mut tools, rest),
         other => {
             if try_extension(cfg, other, rest)? {
                 return Ok(0);
