@@ -40,6 +40,7 @@ impl SecureTempDir {
     /// Same as [`create`], but the directory is not wiped by the process-wide
     /// exit handler. The clipboard restore worker owns this directory after
     /// the parent process exits.
+    #[allow(dead_code)]
     pub fn create_for_worker() -> Result<Self> {
         Self::create_inner(false, false)
     }

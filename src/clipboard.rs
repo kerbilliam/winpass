@@ -6,13 +6,15 @@
 //! 2. Place the password on the clipboard as UTF-16 (`CF_UNICODETEXT`).
 //! 3. Mark the clipboard data so history and cloud sync skip it.
 //! 4. Spawn a detached helper (`pass --clip-restore-worker`) that waits
-//!    `PASSWORD_STORE_CLIP_TIME` seconds and restores the previous contents
-//!    if the clipboard still holds the password.
+//!    `PASSWORD_STORE_CLIP_TIME` seconds and restores the clipboard.
 //!
-//! The helper reads its state from a private temp file. The password is never
-//! placed on the helper's command line.
+//! A single session file remembers the clipboard contents from *before* the
+//! first `pass` secret was copied. If the user copies a password and then an
+//! OTP code, the second copy must not treat the password as "previous".
+//! Otherwise the OTP timeout would put the password back and leave it there.
+//! Only the newest worker restores, and it restores that original clipboard.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::HWND;
@@ -33,15 +35,26 @@ use crate::error::{PassError, Result};
 use crate::fs;
 use crate::process;
 use crate::secret::SecretString;
-use crate::temp::SecureTempDir;
+
+/// In-flight clipboard restore owned by the latest `pass ... --clip` command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ClipSession {
+    generation: String,
+    secret: String,
+    original: String,
+}
 
 pub fn clip(cfg: &Config, secret: &SecretString, label: &str) -> Result<()> {
-    let previous = read_clipboard().unwrap_or_default();
+    let current = read_clipboard().unwrap_or_default();
+    let original = original_clipboard_for_copy(&current, read_session().as_ref());
     write_clipboard(secret.as_str())?;
 
-    let tmp = SecureTempDir::create_for_worker()?;
-    let state_path = tmp.file_path("clip-", ".state");
-    write_state(&state_path, cfg.clip_time, secret.as_str(), &previous)?;
+    let session = ClipSession {
+        generation: new_generation(),
+        secret: secret.as_str().to_string(),
+        original,
+    };
+    write_session(&session)?;
 
     let exe =
         std::env::current_exe().map_err(|e| PassError::io("Could not resolve pass.exe path", e))?;
@@ -49,13 +62,10 @@ pub fn clip(cfg: &Config, secret: &SecretString, label: &str) -> Result<()> {
         &exe,
         &[
             "--clip-restore-worker".into(),
-            state_path.as_os_str().to_os_string(),
+            session.generation.clone().into(),
+            cfg.clip_time.to_string().into(),
         ],
     )?;
-
-    // The worker owns the state file. Forget the temp dir so Drop does not
-    // wipe the file before the worker reads it. The worker deletes it.
-    std::mem::forget(tmp);
 
     println!(
         "Copied {label} to clipboard. Will clear in {} seconds.",
@@ -65,38 +75,96 @@ pub fn clip(cfg: &Config, secret: &SecretString, label: &str) -> Result<()> {
 }
 
 /// Background worker entry point. Not part of the public CLI.
-pub fn restore_worker(state_path: &Path) -> Result<()> {
-    let bytes = fs::read_file(state_path)?;
-    let _ = fs::secure_delete_file(state_path);
-    if let Some(parent) = state_path.parent() {
-        fs::secure_delete_tree(parent);
+pub fn restore_worker(generation: &str, timeout_secs: u64) -> Result<()> {
+    std::thread::sleep(Duration::from_secs(timeout_secs));
+
+    let Some(session) = read_session() else {
+        return Ok(());
+    };
+    // A later `pass --clip` replaced this session. That newer worker owns restore.
+    if session.generation != generation {
+        return Ok(());
     }
-
-    let text = decode_password_bytes(&bytes)?;
-    let mut lines = text.lines();
-    let timeout: u64 = lines.next().and_then(|s| s.parse().ok()).unwrap_or(45);
-    let secret_len: usize = lines.next().and_then(|s| s.parse().ok()).unwrap_or(0);
-    let rest = text.as_str().splitn(3, '\n').nth(2).unwrap_or("");
-    let secret = rest.get(..secret_len).unwrap_or("");
-    let previous = rest.get(secret_len..).unwrap_or("");
-    let previous = previous.strip_prefix('\n').unwrap_or(previous);
-
-    std::thread::sleep(Duration::from_secs(timeout));
 
     if let Ok(current) = read_clipboard() {
-        if current == secret {
-            let _ = write_clipboard(previous);
+        if current == session.secret {
+            let _ = write_clipboard(&session.original);
         }
     }
+    clear_session();
     Ok(())
 }
 
-fn write_state(path: &Path, timeout: u64, secret: &str, previous: &str) -> Result<()> {
-    let body = format!("{timeout}\n{}\n{secret}\n{previous}", secret.len());
-    fs::write_file(path, body.as_bytes())?;
-    fs::restrict_path_to_current_user(path)?;
-    fs::hide_and_unindex(path);
+/// If the clipboard still holds a secret from an earlier `pass --clip`, keep
+/// the original pre-pass clipboard. Otherwise the user copied something else,
+/// so that new value becomes the restore target.
+fn original_clipboard_for_copy(current: &str, session: Option<&ClipSession>) -> String {
+    match session {
+        Some(session) if current == session.secret => session.original.clone(),
+        _ => current.to_string(),
+    }
+}
+
+fn session_path() -> Result<PathBuf> {
+    let base = std::env::var_os("LOCALAPPDATA")
+        .ok_or_else(|| PassError::msg("Error: LOCALAPPDATA is not set."))?;
+    let dir = PathBuf::from(base).join("pass");
+    fs::mkdir_p(&dir)?;
+    let _ = fs::restrict_path_to_current_user(&dir);
+    Ok(dir.join("clip-session"))
+}
+
+fn write_session(session: &ClipSession) -> Result<()> {
+    let path = session_path()?;
+    let body = format!(
+        "{}\n{}\n{}\n{}",
+        session.generation,
+        session.secret.len(),
+        session.secret,
+        session.original
+    );
+    fs::write_file(&path, body.as_bytes())?;
+    fs::restrict_path_to_current_user(&path)?;
+    fs::hide_and_unindex(&path);
     Ok(())
+}
+
+fn read_session() -> Option<ClipSession> {
+    let path = session_path().ok()?;
+    let bytes = fs::read_file(&path).ok()?;
+    parse_session(&bytes)
+}
+
+fn parse_session(bytes: &[u8]) -> Option<ClipSession> {
+    let text = decode_password_bytes(bytes).ok()?;
+    let mut lines = text.lines();
+    let generation = lines.next()?.to_string();
+    let secret_len: usize = lines.next()?.parse().ok()?;
+    let rest = text.as_str().splitn(3, '\n').nth(2).unwrap_or("");
+    let secret = rest.get(..secret_len)?.to_string();
+    let original = rest
+        .get(secret_len..)
+        .unwrap_or("")
+        .strip_prefix('\n')
+        .unwrap_or("")
+        .to_string();
+    Some(ClipSession {
+        generation,
+        secret,
+        original,
+    })
+}
+
+fn clear_session() {
+    if let Ok(path) = session_path() {
+        fs::secure_delete_file(&path);
+    }
+}
+
+fn new_generation() -> String {
+    let mut bytes = [0u8; 16];
+    crate::rng::fill(&mut bytes);
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn clipboard_hwnd() -> Result<HWND> {
@@ -220,4 +288,35 @@ unsafe fn set_dword_format(name: &str, value: u32) {
     *ptr = value;
     GlobalUnlock(handle);
     SetClipboardData(format, handle);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn second_secret_keeps_original_clipboard() {
+        let session = ClipSession {
+            generation: "abc".into(),
+            secret: "password".into(),
+            original: "notes".into(),
+        };
+        assert_eq!(
+            original_clipboard_for_copy("password", Some(&session)),
+            "notes"
+        );
+    }
+
+    #[test]
+    fn unrelated_clipboard_becomes_new_original() {
+        let session = ClipSession {
+            generation: "abc".into(),
+            secret: "password".into(),
+            original: "notes".into(),
+        };
+        assert_eq!(
+            original_clipboard_for_copy("user copied this", Some(&session)),
+            "user copied this"
+        );
+    }
 }

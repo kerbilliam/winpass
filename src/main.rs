@@ -55,8 +55,9 @@ fn main() {
 
     // Hidden helper used by `pass show --clip`. It is not listed in help.
     if args.first().map(|s| s.as_str()) == Some("--clip-restore-worker") {
-        if let Some(path) = args.get(1) {
-            if let Err(err) = clipboard::restore_worker(std::path::Path::new(path)) {
+        if let (Some(generation), Some(timeout)) = (args.get(1), args.get(2)) {
+            let timeout_secs = timeout.parse().unwrap_or(45);
+            if let Err(err) = clipboard::restore_worker(generation, timeout_secs) {
                 die(err);
             }
         }
