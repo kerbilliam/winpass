@@ -227,6 +227,11 @@ Bash extensions from Unix `pass` can run if Git Bash is
 installed and `PASSWORD_STORE_ENABLE_EXTENSIONS=true`.
 Windows-native extensions may be `.exe`, `.cmd`, or `.ps1`.
 
+## AI Disclaimer
+This Windows Rust port is completely AI generated using
+Grok 4.7 in Grok Build (formerly known as Cursor).
+It was created merely out of necessity and not for the craft.
+
 ## License
 
 GPLv2 or later, matching upstream password-store. See `COPYING`.
