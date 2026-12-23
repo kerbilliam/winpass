@@ -4,14 +4,14 @@ A complete Windows port of [password-store](https://www.passwordstore.org/) (`pa
 
 The store format is unchanged: one GnuPG-encrypted file per secret, optional Git history, and the same `PASSWORD_STORE_*` environment variables. A store created on Linux can be used on Windows, and the reverse, as long as both sides share the GPG keys.
 
-This tree replaces the unfinished C starter. The binary is still named `pass.exe`.
-
 ## What you need
 
 - Rust (stable) with the MSVC toolchain
 - GnuPG: `gpg.exe` ([Gpg4win](https://gpg4win.org/) or GnuPG)
 - Git for Windows: `git.exe`, required for `pass git` and automatic commits
-- Microsoft Edit: `edit.exe` (included on current Windows 11, or `winget install Microsoft.Edit`)
+- Microsoft Edit: `edit.exe` (included on current Windows 11, or `winget install Microsoft.Edit`),
+    required for password editing with `pass edit`.
+    Can be changed using `EDITOR` or `VISUAL` environment variables.
 
 `gpg.exe` and `git.exe` are resolved from `PATH` and from the usual install locations. Each command checks for the tool it actually needs: `pass ls` does not require GnuPG; `pass show Email/example` does.
 
@@ -19,26 +19,30 @@ This tree replaces the unfinished C starter. The binary is still named `pass.exe
 
 ```powershell
 cargo build --release
-.\target\release\pass.exe version
-.\target\release\pass.exe help
 ```
 
-Put `pass.exe` on `PATH` if you want to type `pass` the way Unix does.
+The binary is located in `target\release\pass.exe`.
+
+Place `pass.exe` in a directory within `PATH`.
 
 ## PowerShell tab completion
 
-Load the completer from your PowerShell profile:
+Add the following line to your PowerShell profile.
+Replace `<winpass root>` with the directory you have
+winpass cloned to.
+The path to the profile file can be found with `$PROFILE`.
 
 ```powershell
-. C:\Users\WKnig\Projects\winpass\completion\pass.ps1
+. "<winpass root>\winpass\completion\pass.ps1"
 ```
 
-Then Tab completes commands, flags, GPG key IDs, and pass names. Completion lists store names only. It does not decrypt entries.
+Then Tab completes commands, flags, GPG key IDs, and pass names.
+Completion lists store names only. It does not decrypt entries.
 
 ## First use
 
 ```powershell
-pass init "Your Name <you@example.com>"
+pass init <GPG PUBLIC KEY ID>
 pass insert Email/example.com
 pass show Email/example.com
 pass generate -c Email/other.com 20
@@ -46,6 +50,11 @@ pass git init
 ```
 
 The default store is `%USERPROFILE%\.password-store`. Override it with `PASSWORD_STORE_DIR`.
+
+Example:
+```powershell
+setx PASSWORD_STORE_DIR %USERPROFILE%\.local\share\password-store
+```
 
 ## Commands
 
@@ -68,13 +77,17 @@ All upstream verbs are implemented:
 | `otp` | | Generate, store, and validate TOTP/HOTP tokens |
 | `help` / `version` | | Usage and version |
 
-`show --clip` copies one line to the Windows clipboard and restores the previous contents after `PASSWORD_STORE_CLIP_TIME` seconds (default 45). Clipboard history and cloud clipboard are asked to ignore the secret.
+`show --clip` copies one line to the Windows clipboard and restores the previous contents
+after `PASSWORD_STORE_CLIP_TIME` seconds (default 45).
+Clipboard history and cloud clipboard are asked to ignore the secret.
 
 `show --qrcode` draws a QR code in the terminal.
 
 ## OTP tokens
 
-`pass otp` is a first-party command, not a Bash extension. It stores tokens as `otpauth://` lines, the same public Key Uri Format used by authenticator apps. Codes are computed from RFC 4226 (HOTP) and RFC 6238 (TOTP).
+`pass otp` is a first-party command, not a Bash extension.
+It stores tokens as `otpauth://` lines, the same public Key Uri Format used by authenticator apps.
+Codes are computed from RFC 4226 (HOTP) and RFC 6238 (TOTP).
 
 ```powershell
 pass otp insert totp-secret
@@ -84,17 +97,23 @@ pass otp uri -q totp-secret
 pass otp validate "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example"
 ```
 
-A token can live in its own entry or next to a password. Lines may be prefixed with `otp:` or `otpauth:`. HOTP counters are incremented and committed when the store is a Git repository. Decrypted OTP files follow the same UTF-8 + LF rules as passwords.
+A token can live in its own entry or next to a password.
+Lines may be prefixed with `otp:` or `otpauth:`.
+HOTP counters are incremented and committed when the store is a Git repository.
+Decrypted OTP files follow the same UTF-8 + LF rules as passwords.
 
 ## Encoding rules
 
 Unix `pass` stores UTF-8 text with LF line endings. Windows tools often do not:
 
-- Microsoft Edit saves a one-line file with CRLF on Windows, and the user can convert the buffer to UTF-16 or add a BOM.
+- Microsoft Edit saves a one-line file with CRLF on Windows, and the user can
+    convert the buffer to UTF-16 or add a BOM.
 - Notepad may save UTF-16 LE.
 - Console pipes may deliver UTF-8, UTF-16, or a legacy code page.
 
-Every read path (decrypt, insert, edit, grep) decodes those forms. Every write path encrypts **UTF-8 with LF only**, no BOM. That is what keeps a Windows edit from breaking a Linux checkout.
+Every read path (decrypt, insert, edit, grep) decodes those forms.
+Every write path encrypts **UTF-8 with LF only**, no BOM.
+That is what keeps a Windows edit from breaking a Linux checkout.
 
 Pass names are UTF-8 with `/` separators, even though the filesystem uses `\`.
 
@@ -107,7 +126,8 @@ $env:EDITOR = "notepad.exe"
 $env:EDITOR = "code --wait"
 ```
 
-`edit.exe` is a reasonable default: it is a local TUI, it does not write `.bak` files, and it does not currently persist a recent-files list. It cannot, by itself, make editing fully safe:
+`edit.exe` is a reasonable default: it is a local TUI, it does not write `.bak` files,
+and it does not currently persist a recent-files list. It cannot, by itself, make editing fully safe:
 
 - Any external editor needs a plaintext file.
 - Windows has no `/dev/shm` RAM filesystem, so that file is on disk.
@@ -127,7 +147,8 @@ Prefer editors that wait until the window closes. `notepad.exe` on some Windows 
 ## Security notes
 
 - Passwords are never placed on a command line. GnuPG reads plaintext from stdin.
-- Child processes are started with an argument array, not through `cmd.exe` (except `.cmd` / `.bat` editors, which Windows cannot launch directly).
+- Child processes are started with an argument array, not through `cmd.exe`
+    (except `.cmd` / `.bat` editors, which Windows cannot launch directly).
 - Pass names containing `..`, a drive prefix, or an absolute path are rejected.
 - Secret buffers are wiped when they go out of scope.
 - Temporary plaintext files are ACL-restricted and deleted; they are not left in `%TEMP%`.
@@ -191,7 +212,8 @@ completion/pass.ps1  PowerShell tab completion
 cargo test
 ```
 
-Unit tests cover encoding, path checks, and character sets. Integration tests create a throwaway GnuPG key and store; they need `gpg.exe`.
+Unit tests cover encoding, path checks, and character sets.
+Integration tests create a throwaway GnuPG key and store; they need `gpg.exe`.
 
 ## Compatibility
 
@@ -201,7 +223,9 @@ Unit tests cover encoding, path checks, and character sets. Integration tests cr
 4. Plaintext inside `.gpg` files is UTF-8 with LF endings.
 5. Sync with Git. Do not invent a second store format.
 
-Bash extensions from Unix `pass` can run if Git Bash is installed and `PASSWORD_STORE_ENABLE_EXTENSIONS=true`. Windows-native extensions may be `.exe`, `.cmd`, or `.ps1`.
+Bash extensions from Unix `pass` can run if Git Bash is
+installed and `PASSWORD_STORE_ENABLE_EXTENSIONS=true`.
+Windows-native extensions may be `.exe`, `.cmd`, or `.ps1`.
 
 ## License
 
