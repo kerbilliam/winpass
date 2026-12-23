@@ -1,12 +1,9 @@
+/target
 pass.exe
-pass
-*.obj
-*.o
 *.pdb
 *.ilk
 *.exp
 *.lib
-*.idb
 .vs/
 build/
 out/

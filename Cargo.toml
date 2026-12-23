@@ -1,0 +1,45 @@
+[package]
+name = "pass"
+version = "1.7.4"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Windows port of password-store, the standard Unix password manager"
+readme = "README.md"
+repository = "https://www.passwordstore.org/"
+
+[[bin]]
+name = "pass"
+path = "src/main.rs"
+
+[dependencies]
+# Securely overwrite secret buffers when they are dropped.
+zeroize = { version = "1.8", features = ["derive"] }
+# Decode UTF-16, Windows-1252, and other encodings found in mixed stores.
+encoding_rs = "0.8"
+# Used by `pass grep` so we do not depend on a Unix grep binary.
+regex = "1"
+# Terminal QR codes for `pass show --qrcode`.
+qrcode = { version = "0.14", default-features = false }
+# Ctrl+C cleanup so decrypted temp files do not linger.
+ctrlc = "3.4"
+# Win32 APIs: console, clipboard, file ACLs, CSPRNG, process creation.
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+    "Win32_System_SystemServices",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+# Keep unwinding so Drop handlers can wipe secrets and temp files on panic.
+panic = "unwind"
