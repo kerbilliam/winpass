@@ -117,6 +117,7 @@ fn spawn_editor(program: &Path, args: &[OsString]) -> Result<std::process::ExitS
     } else {
         std::process::Command::new(program)
     };
+    crate::process::prevent_stdio_inheritance();
     cmd.args(args)
         .status()
         .map_err(|e| PassError::io(format!("Could not start editor {}", program.display()), e))

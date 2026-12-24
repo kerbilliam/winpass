@@ -48,6 +48,9 @@ use crate::config::Config;
 use crate::error::die;
 
 fn main() {
+    // Do this before any child process starts. Redirected PowerShell pipes
+    // must not leak into gpg-agent or the clipboard restore worker.
+    process::prevent_stdio_inheritance();
     console::init();
     temp::install_ctrlc_handler();
 

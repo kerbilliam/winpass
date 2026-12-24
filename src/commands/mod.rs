@@ -85,6 +85,7 @@ fn run_extension(path: &std::path::Path, args: &[String]) -> Result<()> {
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
+    crate::process::prevent_stdio_inheritance();
     let status = match ext.as_str() {
         "ps1" => std::process::Command::new("powershell.exe")
             .args(["-NoProfile", "-File"])

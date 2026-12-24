@@ -141,6 +141,45 @@ fn init_insert_show_roundtrip() {
 }
 
 #[test]
+fn clip_redirect_to_null_does_not_hang() {
+    let fx = fixture();
+    let _ = pass(&["init", &fx.fingerprint]);
+    let _ = pass_stdin(&["insert", "-fe", "clip-hang"], "clip-secret\n");
+
+    let pass_exe = pass_bin();
+    let command = format!(
+        "& '{}' show --clip clip-hang *> $null; exit $LASTEXITCODE",
+        pass_exe.display()
+    );
+    let mut child = Command::new("powershell.exe")
+        .args(["-NoProfile", "-Command", &command])
+        .env("GNUPGHOME", &fx.gnupg)
+        .env("PASSWORD_STORE_DIR", &fx.store)
+        .env("PASSWORD_STORE_CLIP_TIME", "20")
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let start = std::time::Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(
+                status.success(),
+                "redirected clip command failed: {}",
+                status
+            );
+            break;
+        }
+        if start.elapsed() > std::time::Duration::from_secs(8) {
+            let _ = child.kill();
+            panic!("pass show --clip *> $null hung; a child likely inherited the redirected pipes");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+#[test]
 fn rejects_sneaky_paths() {
     let output = pass(&["show", "../secret"]);
     assert!(!output.status.success());

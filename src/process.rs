@@ -155,6 +155,34 @@ pub struct RunOutput {
     pub stderr: Vec<u8>,
 }
 
+/// Keep child processes from inheriting this process's stdio handles.
+///
+/// When PowerShell redirects `pass.exe` output (`*> $null`), it gives us
+/// inheritable pipe handles. `CreateProcess` copies every inheritable handle
+/// into the child. `gpg-agent` and the clipboard restore worker can then keep
+/// those pipes open after `pass.exe` exits, and PowerShell waits forever for
+/// EOF. Clearing the inherit flag on our stdio handles stops that leak. Rust
+/// still gives a child the console or a pipe by duplicating the handle as an
+/// inheritable copy for that one spawn.
+pub fn prevent_stdio_inheritance() {
+    use windows_sys::Win32::Foundation::{
+        SetHandleInformation, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
+    };
+    use windows_sys::Win32::System::Console::{
+        GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+    };
+
+    unsafe {
+        for std_handle in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+            let handle = GetStdHandle(std_handle);
+            if handle.is_null() || handle == INVALID_HANDLE_VALUE {
+                continue;
+            }
+            let _ = SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0);
+        }
+    }
+}
+
 /// Run `program` with `args`. Never goes through a shell.
 pub fn run(
     program: &Path,
@@ -209,6 +237,7 @@ pub fn run_with_env_remove(
         }
     }
 
+    prevent_stdio_inheritance();
     let mut child = cmd
         .spawn()
         .map_err(|e| PassError::io(format!("Could not start {}", program.display()), e))?;
@@ -240,6 +269,7 @@ pub fn spawn_detached(program: &Path, args: &[OsString]) -> Result<()> {
     const DETACHED_PROCESS: u32 = 0x0000_0008;
     const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 
+    prevent_stdio_inheritance();
     Command::new(program)
         .args(args)
         .stdin(Stdio::null())
